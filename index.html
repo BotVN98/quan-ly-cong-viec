@@ -7269,10 +7269,290 @@ setInterval(sync,300);sync();
   // Ghi nhận thời điểm nạp file
   const oldHandleFile = window.handleFile;
   if (typeof oldHandleFile === 'function') {
-    window.handleFile = function(input) {
-      const count = input && input.files ? input.files.length : 0;
-      const result = oldHandleFile.apply(this, arguments);
-      if (count > 0) {
+<!-- ═══ SMART UTILITIES v5 · Bản sửa lỗi template ═══ -->
+<style id="smart-v5">
+#v3t{display:flex!important;flex-direction:column;gap:10px}
+.sv5-card{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:var(--shadow)}
+.sv5-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:2px}
+.sv5-kpis small{display:block;font-size:12px;color:var(--sec);line-height:1.35}
+.sv5-kpis strong{display:block;font-size:24px;font-weight:800;color:var(--brand);line-height:1.15;margin:2px 0}
+.sv5-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:9px 0;border:0;border-top:1px solid var(--fill);background:none;color:inherit;font:600 14px var(--font);text-align:left;cursor:pointer}
+.sv5-row:first-of-type{border-top:0}
+.sv5-row>span{min-width:0;flex:1}
+.sv5-row small{display:block;font-weight:500;color:var(--sec);font-size:12px;margin-top:1px}
+.sv5-row>b{flex:none;font-variant-numeric:tabular-nums;font-size:15px}
+.sv5-bad{color:#e5534b}
+.sv5-ok{color:var(--brand)}
+.sv5-warn{color:#c77d0a}
+.sv5-lv{display:block;margin:12px 0 4px;font-size:12px;font-weight:700}
+.sv5-lv0{color:#e5534b}
+.sv5-lv1{color:#c77d0a}
+.sv5-lv2{color:var(--sec)}
+.sv5-stamp{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--sec);padding:4px 2px 2px}
+.sv5-stamp::before{content:"";width:8px;height:8px;border-radius:50%;background:#2fb866;flex:none}
+.sv5-stamp.old{color:var(--warn,#a95a06)}
+.sv5-stamp.old::before{background:#e0a100}
+.sv5-stamp.none::before{background:var(--ter)}
+.sv5-empty{padding:20px 10px;text-align:center;color:var(--sec);font-size:13.5px;line-height:1.5}
+</style>
+
+<script data-module="smart-v5" data-project="shell">
+(function(){
+  if(window.__smartV5) return;
+  window.__smartV5 = true;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var ls = function(k, v){
+    try{
+      if(v === undefined) return localStorage.getItem(k);
+      localStorage.setItem(k, v);
+    }catch(e){}
+    return null;
+  };
+
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+
+  function key(n){
+    return String(n || '')
+      .split(' - ').pop()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  }
+
+  function shortName(n){
+    return String(n || '').split(' - ').pop().replace(/^\d+\s+/, '');
+  }
+
+  // ===== Pin =====
+  var PIN_KEY = 'sv5_pins';
+  function getPins(){
+    try{ return JSON.parse(ls(PIN_KEY) || '[]'); }catch(e){ return []; }
+  }
+
+  // ===== Data =====
+  function getFQ(){ return (window.FQ && FQ.list && FQ.list()) || []; }
+  function getBC(){
+    try{
+      var f = document.querySelector('#tab-mod-bckv .kh-frame');
+      var D = f && f.contentDocument;
+      return (D && D.defaultView && D.defaultView.bcList) ? D.defaultView.bcList() : null;
+    }catch(e){ return null; }
+  }
+  function getSummary(){ return (window.FQ && FQ.summary && FQ.summary()) || null; }
+  function getStatus(){ return (window.FQ && FQ.status && FQ.status()) || {}; }
+
+  // ===== Stamp =====
+  function renderStamp(){
+    var t = +(ls('sv5_upd') || ls('v4_upd') || 0);
+    if(!t) return '<div class="sv5-stamp none">Chưa nạp dữ liệu trên máy này</div>';
+
+    var d = new Date(t);
+    var now = new Date();
+    var sameDay = d.toDateString() === now.toDateString();
+    var hours = Math.floor((now - d) / 3600000);
+
+    var cls = '';
+    var text = 'Cập nhật ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+    if(!sameDay){
+      cls = 'old';
+      text += ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth()+1) + ' (dữ liệu cũ)';
+    } else if(hours >= 5){
+      cls = 'old';
+      text += ' · đã ' + hours + ' giờ';
+    }
+
+    return '<div class="sv5-stamp ' + cls + '">' + text + '</div>';
+  }
+
+  // ===== Merge =====
+  function merged(){
+    var map = {};
+    var bc = getBC();
+
+    ((bc && bc.items) || []).forEach(function(i){
+      map[key(i.name)] = { name: i.name, area: i.area || '', b: i };
+    });
+
+    getFQ().forEach(function(f){
+      var k = key(f.name);
+      var o = map[k] || (map[k] = {
+        name: f.name,
+        area: (String(f.name).match(/_([A-Z]{3}) - /) || [])[1] || ''
+      });
+      if(o.f){
+        map[k + '#' + f.name] = { name: f.name, area: o.area, f: f };
+      } else {
+        o.f = f;
+      }
+    });
+
+    return Object.keys(map).map(function(k){ return map[k]; });
+  }
+
+  // ===== Urgent =====
+  function buildUrgent(){
+    var st = getStatus();
+    var miss = [];
+    if(!st.gv) miss.push('3933');
+    if(!st.dt) miss.push('126');
+
+    var loss = getFQ().filter(function(f){ return f.diff < 0; });
+    var bc = getBC();
+    var lack = bc ? bc.items.filter(function(i){ return i.lack < 0; }) : [];
+
+    var groups = [
+      { level: 0, title: 'Cần xử lý ngay', items: [] },
+      { level: 1, title: 'Nên làm hôm nay', items: [] },
+      { level: 2, title: 'Theo dõi', items: [] }
+    ];
+
+    if(miss.length){
+      groups[0].items.push({
+        act: 'up',
+        title: 'Thiếu file ' + miss.join(' + '),
+        sub: 'Nạp dữ liệu để xem số liệu chính xác',
+        val: 'Nạp ›',
+        cls: 'sv5-bad'
+      });
+    }
+
+    if(loss.length >= 3){
+      groups[0].items.push({
+        act: 'loss',
+        title: loss.length + ' siêu thị Fresh đang lỗ',
+        sub: 'Ưu tiên kiểm tra giá vốn / tồn kho',
+        val: loss.length + ' ›',
+        cls: 'sv5-bad'
+      });
+    } else if(loss.length > 0){
+      groups[1].items.push({
+        act: 'loss',
+        title: loss.length + ' siêu thị Fresh lỗ',
+        sub: 'Theo dõi sát trong ngày',
+        val: loss.length + ' ›',
+        cls: 'sv5-warn'
+      });
+    }
+
+    if(lack.length){
+      groups[1].items.push({
+        act: 'lack',
+        title: lack.length + ' siêu thị thiếu mục tiêu',
+        sub: 'Theo doanh thu khu vực',
+        val: lack.length + ' ›',
+        cls: 'sv5-warn'
+      });
+    }
+
+    groups[2].items.push({
+      act: 'kh',
+      title: 'Hàng cần bán & kế hoạch',
+      sub: 'Mở Kế hoạch 7 ngày',
+      val: '›'
+    });
+
+    return groups.filter(function(g){ return g.items.length > 0; });
+  }
+
+  // ===== Paint =====
+  function paintToday(){
+    var t = $('v3t');
+    if(!t) return;
+
+    var home = $('tab-home');
+    if(!home || home.classList.contains('hidden')) return;
+    if(home.dataset.v3 === 'stores') return;
+
+    var sm = getSummary();
+    var bc = getBC();
+    var urgent = buildUrgent();
+
+    var html = renderStamp();
+
+    // KPI
+    html += '<div class="sv5-card sv5-kpis">';
+    html += '<div><small>Doanh thu KV</small><strong>' + (bc ? bc.rev : '—') + '</strong>';
+    html += '<small>' + (bc ? ('Ngày ' + (bc.date || '').split('-').reverse().join('/') + ' · ' + bc.pct + ' MT') : 'Chưa có dữ liệu') + '</small></div>';
+    html += '<div><small>Fresh hoàn thành</small><strong>' + (sm ? sm.pct : '—') + '</strong>';
+    html += '<small>' + (sm ? (sm.n + ' siêu thị') : 'Chưa có dữ liệu') + '</small></div>';
+    html += '</div>';
+
+    // Urgent
+    if(urgent.length){
+      html += '<div class="sv5-card"><b style="font-size:15px">Cần xử lý</b>';
+      urgent.forEach(function(g){
+        html += '<span class="sv5-lv sv5-lv' + g.level + '">' + g.title + ' · ' + g.items.length + '</span>';
+        g.items.forEach(function(it){
+          html += '<button type="button" class="sv5-row" data-act="' + it.act + '">';
+          html += '<span>' + it.title + '<small>' + it.sub + '</small></span>';
+          html += '<b class="' + (it.cls || '') + '">' + it.val + '</b>';
+          html += '</button>';
+        });
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="sv5-card"><div class="sv5-empty">Không có việc gấp<br>Bạn đang ổn hôm nay</div></div>';
+    }
+
+    // Pinned
+    var pins = getPins();
+    if(pins.length){
+      var all = merged().filter(function(o){ return pins.indexOf(key(o.name)) >= 0; });
+      if(all.length){
+        html += '<div class="sv5-card"><b style="font-size:15px">Siêu thị đã ghim</b>';
+        all.forEach(function(o){
+          var bad = (o.b && o.b.lack < 0) || (o.f && o.f.diff < 0);
+          var val = o.b ? o.b.pct : (o.f ? o.f.pct : '—');
+          html += '<button type="button" class="sv5-row" data-act="row:' + key(o.name) + '">';
+          html += '<span>' + shortName(o.name) + '<small>' + (o.area || '') + '</small></span>';
+          html += '<b class="' + (bad ? 'sv5-bad' : 'sv5-ok') + '">' + val + '</b>';
+          html += '</button>';
+        });
+        html += '</div>';
+      }
+    }
+
+    t.innerHTML = html;
+  }
+
+  // ===== Events =====
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('#v3t [data-act]');
+    if(!btn) return;
+
+    var act = btn.dataset.act;
+
+    if(act === 'up'){
+      if(typeof window.pickAny === 'function') window.pickAny();
+    }
+    else if(act === 'loss' || act === 'lack'){
+      if(typeof window.show === 'function') window.show('stores');
+      else {
+        var bs = document.querySelector('nav.nav [data-n="stores"]');
+        if(bs) bs.click();
+      }
+    }
+    else if(act === 'kh'){
+      if(typeof switchTab === 'function') switchTab('mod-kehoach');
+    }
+  });
+
+  // ===== Hook =====
+  var oldPaintHome = window.paintHome;
+  window.paintHome = function(){
+    if(typeof oldPaintHome === 'function') oldPaintHome.apply(this, arguments);
+    try{ paintToday(); }catch(e){ console.warn('[smart-v5]', e); }
+  };
+
+  var oldHandleFile = window.handleFile;
+  if(typeof oldHandleFile === 'function'){
+    window.handleFile = function(input){
+      var count = input && input.files ? input.files.length : 0;
+      var result = oldHandleFile.apply(this, arguments);
+      if(count > 0){
         ls('sv5_upd', String(Date.now()));
         setTimeout(paintToday, 700);
       }
@@ -7280,13 +7560,11 @@ setInterval(sync,300);sync();
     };
   }
 
-  // Chạy lần đầu + định kỳ
   setTimeout(paintToday, 900);
-
-  setInterval(function() {
-    if (document.hidden) return;
-    const home = $('tab-home');
-    if (home && !home.classList.contains('hidden') && home.dataset.v3 !== 'stores') {
+  setInterval(function(){
+    if(document.hidden) return;
+    var home = $('tab-home');
+    if(home && !home.classList.contains('hidden') && home.dataset.v3 !== 'stores'){
       paintToday();
     }
   }, 5000);
