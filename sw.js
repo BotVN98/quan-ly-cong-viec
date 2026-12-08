@@ -1,5 +1,5 @@
 /* Service worker: thông báo + sẵn sàng nhận push (FCM) + cache để mở app khi mất mạng */
-var VER='v4',SHELL='shell-'+VER,LIB='lib-'+VER;
+var VER='v5',SHELL='shell-'+VER,LIB='lib-'+VER;
 var SHELL_FILES=['./','index.html','manifest.json','icon.png','apple-touch-icon.png','favicon-32.png','icon-192.png','icon-512.png','splash.png'];
 /* Thư viện ghim phiên bản: tải sẵn lúc cài để lần mở đầu tiên đã dùng được offline */
 var LIB_FILES=[
@@ -43,8 +43,8 @@ self.addEventListener('fetch',function(e){
   if(url.origin===self.location.origin){
     e.respondWith(
       new Promise(function(resolve,reject){
-        var t=setTimeout(function(){reject(new Error('timeout'))},req.mode==='navigate'?5000:15000);
-        fetch(req).then(function(r){clearTimeout(t);resolve(r)},function(err){clearTimeout(t);reject(err)})
+        var t=setTimeout(function(){reject(new Error('timeout'))},req.mode==='navigate'?8000:15000);
+        fetch(req,(req.mode==='navigate'||/\.html?$|\/$/.test(url.pathname))?{cache:'no-store'}:undefined).then(function(r){clearTimeout(t);resolve(r)},function(err){clearTimeout(t);reject(err)})
       }).then(function(res){
         /* chỉ lưu phản hồi đầy đủ (200), tránh lỗi khi gặp 206 từng phần */
         if(res&&res.status===200){var cp=res.clone();caches.open(SHELL).then(function(c){return c.put(req,cp)}).catch(noop)}
